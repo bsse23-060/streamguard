@@ -1,3 +1,4 @@
+import {benchmark} from './src/benchmark.mjs';
 import {Monitor,DEVICES,generate,evaluate} from './src/engine.mjs';
 const $=id=>document.getElementById(id), safe=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let frames,monitor,position=-1,timer=null,queued=null;
@@ -46,3 +47,5 @@ $('export').onclick=()=>{const payload={schema:'streamguard.v1',fictional:true,p
 const result=evaluate();$('metrics').innerHTML=[['Precision',result.precision],['Recall',result.recall],['F1 score',result.f1]].map(([n,v])=>'<div><span>'+n.toUpperCase()+'</span><b>'+(v*100).toFixed(1)+'%</b></div>').join('');
 $('matrix').innerHTML=Object.entries(result.confusion).map(([k,v])=>'<div class="'+(k==='fp'||k==='fn'?'err':'')+'"><span>'+k.toUpperCase()+'</span><b>'+v+'</b></div>').join('');
 $('eval-detail').textContent=result.scored+' scored points; '+result.warmup+' warm-up points excluded; '+result.late+' late packets discarded; '+result.missingEpisodes+' missing episode. '+result.alarmEpisodes+' alarm episodes; the first opens before the labeled spike sequence, illustrating false positives.';fresh(30);
+
+$('sensitivity-rows').innerHTML=benchmark().map(r=>'<tr'+(r.threshold===4?' class="default-threshold"':'')+'><th scope="row">'+r.threshold+(r.threshold===4?' / default':'')+'</th><td>'+(100*r.pointF1).toFixed(1)+'%</td><td>'+r.matched+' / '+r.incidents+'</td><td>'+r.missed+'</td><td>'+r.nuisance+'</td><td>'+(r.meanDelay===null?'N/A':r.meanDelay.toFixed(2))+'</td></tr>').join('');

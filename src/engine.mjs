@@ -27,6 +27,8 @@ export class Monitor {
   if(!event||typeof event.device!=='string'||!Number.isInteger(event.t)||event.t<0||!Number.isFinite(event.value)){this.stats.invalid++;return {status:'invalid'}}
   const s=this.state(event.device);
   if(event.t<=s.last){this.stats.late++;this.log('late',event.device,arrival,'Discarded timestamp '+event.t);return {status:'late'}}
+  // A packet gap breaks the consecutive-sample streak, but does not clear an open alarm.
+  if(s.last>=0&&event.t>s.last+1){s.bad=0;s.good=0}
   if(s.missing){s.missing=false;this.log('restored',s.id,arrival,'Transport restored')}
   this.stats.accepted++;s.last=event.t;s.lastValue=event.value;
   const {window,minSamples,threshold,clearThreshold,raiseCount,clearCount}=this.config;

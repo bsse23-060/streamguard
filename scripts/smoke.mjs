@@ -5,7 +5,7 @@ try{
  const url=await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('server timeout')),10000);server.stdout.on('data',d=>{const m=String(d).match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timeout);resolve(m[0])}})});
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
  const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[],external=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(!r.url().startsWith(url)&&!r.url().startsWith('blob:'))external.push(r.url())});
- await page.goto(url);await page.locator('.device').first().waitFor();assert.equal(await page.locator('.device').count(),4);assert.equal(await page.locator('#clock').textContent(),'T+030');
+ await page.goto(url);await page.locator('.device').first().waitFor();assert.equal(await page.locator('.device').count(),4);assert.equal(await page.locator('#clock').textContent(),'T+030');assert.equal(await page.locator('#sensitivity-rows tr').count(),3);assert.match(await page.locator('#sensitivity-rows .default-threshold').textContent(),/4 \/ default/);
  await page.locator('#seek').fill('95');await page.locator('#jump').click();assert.equal(await page.locator('#offlineCount').textContent(),'1');assert.equal(await page.locator('#lateCount').textContent(),'1');
  if(process.env.CAPTURE==='1'){await page.screenshot({path:path.join(root,'docs','console.png'),fullPage:true})}
  await page.locator('#step').click();assert.equal(await page.locator('#clock').textContent(),'T+096');

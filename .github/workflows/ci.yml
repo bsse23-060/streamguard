@@ -18,6 +18,6 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run evaluate
-      - run: git diff --exit-code -- data/evaluation.json
+      - run: git diff --exit-code -- data/evaluation.json data/sensitivity.json
       - run: npx playwright install --with-deps chromium --only-shell
       - run: npm run smoke

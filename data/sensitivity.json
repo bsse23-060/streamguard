@@ -1,0 +1,59 @@
+{
+  "seeds": [
+    42,
+    137,
+    218,
+    701,
+    9001
+  ],
+  "rows": [
+    {
+      "threshold": 3,
+      "scored": 2710,
+      "tp": 110,
+      "fp": 45,
+      "fn": 0,
+      "tn": 2555,
+      "incidents": 15,
+      "matched": 9,
+      "missed": 6,
+      "nuisance": 3,
+      "delaySum": 9,
+      "pointF1": 0.8301886792452831,
+      "episodeRecall": 0.6,
+      "meanDelay": 1
+    },
+    {
+      "threshold": 4,
+      "scored": 2710,
+      "tp": 110,
+      "fp": 6,
+      "fn": 0,
+      "tn": 2594,
+      "incidents": 15,
+      "matched": 9,
+      "missed": 6,
+      "nuisance": 1,
+      "delaySum": 9,
+      "pointF1": 0.9734513274336283,
+      "episodeRecall": 0.6,
+      "meanDelay": 1
+    },
+    {
+      "threshold": 5,
+      "scored": 2710,
+      "tp": 110,
+      "fp": 0,
+      "fn": 0,
+      "tn": 2600,
+      "incidents": 15,
+      "matched": 10,
+      "missed": 5,
+      "nuisance": 0,
+      "delaySum": 10,
+      "pointF1": 1,
+      "episodeRecall": 0.6666666666666666,
+      "meanDelay": 1
+    }
+  ]
+}

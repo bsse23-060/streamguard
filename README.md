@@ -13,7 +13,7 @@ Operational monitoring must distinguish unusual sensor values from missing or re
 - Inject high/low temperature, a missing-packet episode or a reordered packet into any fictional device.
 - A deduplicated journal records alarm/clear, missing/restored, and dropped late arrivals.
 - Export the current **simulation replay** as JSON; no data is sent externally.
-- Fixed-seed evaluation of the exact same engine used by the UI.
+- Fixed-seed evaluation of the exact same engine used by the UI, plus a five-seed threshold sensitivity comparison distinguishing point scoring from new alarm onsets.
 
 ## Run locally
 Requires Node.js 20+ and a modern browser; no runtime dependencies.
@@ -53,7 +53,7 @@ flowchart LR
     J --> U
 ```
 
-For each device, the center is the median of at most 36 prior retained readings. Scale = max(0.35°C, 1.4826 × MAD); the signed robust score is (reading − center) / scale. There are 12 warm-up readings. Absolute score ≥ 4 triggers a point flag, and two consecutive flagged samples open an alarm. Three consecutive samples with |score| ≤ 1.8 clear the alarm. Scores are computed before accepting the current point into the baseline. The monitor quarantines flagged data and does not learn while an alarm is open. Separate timeout logic logs a missing episode after four ticks with no fresh packets. Replayed time is simulated **ticks**, not real-world seconds.
+For each device, the center is the median of at most 36 prior retained readings. Scale = max(0.35°C, 1.4826 × MAD); the signed robust score is (reading − center) / scale. There are 12 warm-up readings. Absolute score ≥ 4 triggers a point flag, and two consecutive flagged samples open an alarm. Three consecutive samples with |score| ≤ 1.8 clear the alarm. Scores are computed before accepting the current point into the baseline. The monitor quarantines flagged data and does not learn while an alarm is open. A gap in packet timestamps breaks a consecutive-sample streak but does not clear an alarm already open. Separate timeout logic logs a missing episode after four ticks with no fresh packets. Replayed time is simulated **ticks**, not real-world seconds.
 
 ## Reproducible experiment
 
@@ -65,6 +65,20 @@ Fixed scenario, seed 42, 150 ticks. Generator labels are **synthetic**, not inde
 | Injected anomaly | 0 | 22 |
 
 Precision 84.6%, recall 100.0%, F1 91.7% **on this single synthetic fixture**. Point scoring is not episode alarm evaluation. Two alarm episodes occur: a nuisance event opens at tick 30, too early to be the labeled P-01 episode, and the P-01 alarm remains open through the intended incident. HX-03 opens at tick 105. An isolated F-04 spike is flagged, but does not trigger an alarm because of persistence. These observations are evidence of limitations, not a reason to extrapolate deployment performance. See `data/evaluation.json` for full reproducible outputs.
+
+### Threshold sensitivity: point scores vs. incident onset detection
+
+The console default remains 4. A separate deterministic experiment compares thresholds 3, 4 and 5 on seeds 42, 137, 218, 701 and 9001 (2,710 scored samples, 110 anomalous points, 15 labeled incidents). Other detector parameters stay fixed.
+
+| Threshold | Point F1 | Matched incidents | Misses | Nuisance alarm onsets |
+|---:|---:|---:|---:|---:|
+| 3 | 83.0% | 9/15 | 6 | 3 |
+| 4 | 97.3% | 9/15 | 6 | 1 |
+| 5 | 100.0% | 10/15 | 5 | 0 |
+
+An incident matches only a new alarm onset for the same device within its labeled inclusive interval, once per incident. Any extra or early alarm is nuisance; a preexisting alarm that extends through an incident does not count as new detection. Every matched onset occurred one tick after its label began; this mean delay excludes misses. One isolated labeled spike per seed is purposely harder to alarm on because persistence is required.
+
+Even threshold 5's perfect point F1 coexists with 5 missed incidents. This experiment is illustrative, not a calibration study: every seed uses the same fault schedule and generator shape, so no evidence that 5 is optimal in practice. See `data/sensitivity.json` and `src/benchmark.mjs` for reproducible counts and matching rules.
 
 ## Limitations
 - Constant thresholds and heuristic settings are not calibrated on a separate validation set.
