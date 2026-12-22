@@ -1,0 +1,85 @@
+# StreamGuard | Industrial telemetry replay lab
+An original, browser-first IoT observability simulation. **No physical devices, real operations, API keys, or private data.** Inspect the incoming temperature streams of four fictional plant devices; the online detector maintains a rolling robust baseline, flags suspicious points, escalates persistent incidents and tracks impaired transport.
+
+**[Live interactive demo](https://bsse23-060.github.io/streamguard/)** · [GitHub repository](https://github.com/bsse23-060/streamguard/)
+
+![StreamGuard console showing the scripted transport outage](docs/console.png)
+
+## Why this project?
+Operational monitoring must distinguish unusual sensor values from missing or reordered samples. A threshold alone is not enough: noisy isolated measurements should not flood the event log, malformed data must not poison the baseline, and the detector should make decisions using only historical samples. StreamGuard implements these constraints in one deterministic simulation.
+
+- Four live strip charts with per-device robust baselines and suspect-point markers.
+- Play, pause, step, seek by replay time, and toggle scripted incidents.
+- Inject high/low temperature, a missing-packet episode or a reordered packet into any fictional device.
+- A deduplicated journal records alarm/clear, missing/restored, and dropped late arrivals.
+- Export the current **simulation replay** as JSON; no data is sent externally.
+- Fixed-seed evaluation of the exact same engine used by the UI.
+
+## Run locally
+Requires Node.js 20+ and a modern browser; no runtime dependencies.
+
+```sh
+npm start
+# Open http://127.0.0.1:4175
+```
+
+For development and verification:
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run evaluate
+npx playwright install chromium --only-shell
+npm run smoke
+```
+
+The static `index.html` entry point is suitable for GitHub Pages. Serve it over HTTP rather than opening with a file URL. To use a preinstalled Chromium, set `CHROMIUM_PATH` when running smoke tests. Set `CAPTURE=1` for new screenshots.
+
+## Detection pipeline
+
+```mermaid
+flowchart LR
+    G[Seeded fictional devices] --> I[Arrival-order ingest]
+    I --> V{Timestamp valid / fresh?}
+    V -- No --> L[Discard and journal late]
+    V -- Yes --> A[Median and MAD of prior window]
+    A --> S[Point score]
+    S --> H[Raise 2 / clear 3]
+    H --> J[Transition journal]
+    G --> T[Replay clock]
+    T --> M[Missing / restored transitions]
+    M --> J
+    S --> U[Strip chart and audit export]
+    J --> U
+```
+
+For each device, the center is the median of at most 36 prior retained readings. Scale = max(0.35°C, 1.4826 × MAD); the signed robust score is (reading − center) / scale. There are 12 warm-up readings. Absolute score ≥ 4 triggers a point flag, and two consecutive flagged samples open an alarm. Three consecutive samples with |score| ≤ 1.8 clear the alarm. Scores are computed before accepting the current point into the baseline. The monitor quarantines flagged data and does not learn while an alarm is open. Separate timeout logic logs a missing episode after four ticks with no fresh packets. Replayed time is simulated **ticks**, not real-world seconds.
+
+## Reproducible experiment
+
+Fixed scenario, seed 42, 150 ticks. Generator labels are **synthetic**, not independently collected observations. 590 accepted readings, 48 warm-up exclusions and 542 scored readings; two late packets discarded and one missing episode. Point-level confusion matrix:
+
+| | Predicted normal | Predicted suspicious |
+|---|---:|---:|
+| Normal | 516 | 4 |
+| Injected anomaly | 0 | 22 |
+
+Precision 84.6%, recall 100.0%, F1 91.7% **on this single synthetic fixture**. Point scoring is not episode alarm evaluation. Two alarm episodes occur: a nuisance event opens at tick 30, too early to be the labeled P-01 episode, and the P-01 alarm remains open through the intended incident. HX-03 opens at tick 105. An isolated F-04 spike is flagged, but does not trigger an alarm because of persistence. These observations are evidence of limitations, not a reason to extrapolate deployment performance. See `data/evaluation.json` for full reproducible outputs.
+
+## Limitations
+- Constant thresholds and heuristic settings are not calibrated on a separate validation set.
+- Small synthetic examples share one simple deterministic generator. Real sensors may show drift, seasonal cycles, changing scales, correlated noise, or non-Gaussian distributions.
+- A frozen baseline may make a persistent legitimate regime change look suspicious indefinitely; there is no autonomous baseline reset.
+- Late/duplicate packets are discarded by the per-device latest timestamp. Production systems often use event-time watermarks and bounded reordering instead.
+- Cooldown and hysteresis suppress duplicate alarms but may miss transient faults or merge distinct incidents.
+- The tool is an educational observability lab, never a safety-critical monitor or a control system.
+
+## Layout
+- `src/engine.mjs` — deterministic simulator, robust statistics, monitor state and evaluation
+- `app.mjs`, `index.html`, `styles.css` — responsive industrial-console UI
+- `tests/` — Node tests for scoring, chronology and state transitions
+- `scripts/` — local server, evaluator, browser smoke test
+- `data/evaluation.json` — committed reproducible evaluation
+- `docs/` — screenshots
+
+Visual direction: original control-room strip charts and physical-instrument readouts, inspired by general industrial observability interfaces. No copied brand assets. AI-assisted initial implementation and synthetic scenario; the author should be prepared to explain, validate and extend it. No real sensor integrations or production performance claims.

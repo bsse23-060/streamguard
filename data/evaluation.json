@@ -1,0 +1,70 @@
+{
+  "seed": 42,
+  "steps": 150,
+  "scored": 542,
+  "warmup": 48,
+  "positives": 22,
+  "confusion": {
+    "tp": 22,
+    "tn": 516,
+    "fp": 4,
+    "fn": 0
+  },
+  "precision": 0.8461538461538461,
+  "recall": 1,
+  "f1": 0.9166666666666666,
+  "accepted": 590,
+  "late": 2,
+  "missingEpisodes": 1,
+  "alarmEpisodes": 2,
+  "alerts": [
+    {
+      "kind": "alarm",
+      "id": "P-01",
+      "time": 30,
+      "detail": "Robust score -4.10"
+    },
+    {
+      "kind": "clear",
+      "id": "P-01",
+      "time": 58,
+      "detail": "Recovered for 3 samples"
+    },
+    {
+      "kind": "late",
+      "id": "P-01",
+      "time": 66,
+      "detail": "Discarded timestamp 62"
+    },
+    {
+      "kind": "missing",
+      "id": "P-02",
+      "time": 90,
+      "detail": "No fresh packet for 4 ticks"
+    },
+    {
+      "kind": "restored",
+      "id": "P-02",
+      "time": 97,
+      "detail": "Transport restored"
+    },
+    {
+      "kind": "alarm",
+      "id": "HX-03",
+      "time": 105,
+      "detail": "Robust score -10.47"
+    },
+    {
+      "kind": "clear",
+      "id": "HX-03",
+      "time": 118,
+      "detail": "Recovered for 3 samples"
+    },
+    {
+      "kind": "late",
+      "id": "P-01",
+      "time": 121,
+      "detail": "Discarded timestamp 117"
+    }
+  ]
+}

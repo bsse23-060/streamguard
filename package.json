@@ -1,0 +1,20 @@
+{
+ "name": "streamguard",
+ "version": "1.0.0",
+ "type": "module",
+ "private": true,
+ "description": "Deterministic IoT telemetry replay and robust online alerting lab",
+ "engines": {
+  "node": ">=20"
+ },
+ "scripts": {
+  "start": "node scripts/serve.mjs",
+  "test": "node --test tests/*.test.mjs",
+  "evaluate": "node scripts/evaluate.mjs",
+  "smoke": "node scripts/smoke.mjs"
+ },
+ "license": "UNLICENSED",
+ "devDependencies": {
+  "playwright": "1.66.1"
+ }
+}
