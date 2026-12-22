@@ -35,6 +35,14 @@ npm run smoke
 
 The static `index.html` entry point is suitable for GitHub Pages. Serve it over HTTP rather than opening with a file URL. To use a preinstalled Chromium, set `CHROMIUM_PATH` when running smoke tests. Set `CAPTURE=1` for new screenshots.
 
+## Guided workflow
+
+The console offers four landmark buttons: sustained anomaly (T48), isolated spike (T70), transport loss (T95), and low temperature (T105). Compare the suspicious point markers with device status and the journal. **Pending** means at least one currently consecutive suspect reading without an active alarm. An engineer should explain why flags do not necessarily become alarms.
+
+Change the point threshold (3, 4, or 5) to replay the same synthetic sequence at a different sensitivity. The benchmark remains a fixed independent calculation; the live view uses the selected threshold. Threshold changes, seeking and resetting start a clean replay and discard manual injections. Download JSON first if needed: its scenario metadata records the generator seed, whether scripted faults were enabled, and manual injections including applied ticks, truncation, and replacement.
+
+Prometheus [alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) provide a useful real-world analogy for pending versus firing alerts; their elapsed-duration rule is not this lab's consecutive-sample heuristic.
+
 ## Detection pipeline
 
 ```mermaid
