@@ -24,7 +24,7 @@ export class Monitor {
   if(![window,minSamples,raiseCount,clearCount,missingAfter].every(n=>Number.isSafeInteger(n)&&n>0)||window>180||minSamples>window||
     !Number.isFinite(threshold)||!Number.isFinite(clearThreshold)||clearThreshold<0||threshold<=clearThreshold)throw Error('Invalid detector configuration.');
   Object.freeze(this.config);this.devices=new Map();this.clock=-1;this.arrivalClock=-1;this.alerts=[];this.stats={accepted:0,late:0,invalid:0,missing:0};}
- state(id){if(!this.devices.has(id))this.devices.set(id,{id,history:[],points:[],last:-1,lastArrival:-1,lastValue:null,z:null,center:null,scale:null,bad:0,good:0,active:false,missing:false});return this.devices.get(id)}
+ state(id){if(!this.devices.has(id))this.devices.set(id,{id,history:[],points:[],last:-1,lastArrival:-1,registeredAt:Math.max(this.clock,this.arrivalClock),lastValue:null,z:null,center:null,scale:null,bad:0,good:0,active:false,missing:false});return this.devices.get(id)}
  register(ids){ids.forEach(id=>this.state(id))}
  log(kind,id,time,detail){const row={kind,id,time,detail};this.alerts.push(row);return row}
  // Transport order is ingestion order. A timestamp at or below latest accepted packet
@@ -50,11 +50,11 @@ export class Monitor {
   // Quarantine suspect data, and do not train during open alerts. This avoids
   // poisoning the baseline at the cost of poor adaptation to permanent shifts.
   if(!ready||(!s.active&&!anomaly)){s.history.push(event.value);if(s.history.length>window)s.history.shift()}
-  const p={...event,arrival,z:s.z,center:f.center,scale:f.scale,anomaly,ready,active:s.active};
+  const p={device:event.device,t:event.t,value:event.value,...(typeof event.label==='boolean'?{label:event.label}:{}),...(event.manual===true?{manual:true}:{}),arrival,z:s.z,center:f.center,scale:f.scale,anomaly,ready,active:s.active};
   s.points.push(p);if(s.points.length>180)s.points.shift();
-  return {status:'accepted',...p};
+  return {...p,status:'accepted'};
  }
- tick(t){if(!Number.isSafeInteger(t)||t<this.clock||t<this.arrivalClock)throw Error('clock must move forward');this.clock=t;for(const s of this.devices.values()){if(t-s.lastArrival>=this.config.missingAfter&&!s.missing){s.missing=true;this.stats.missing++;this.log('missing',s.id,t,'No fresh packet for '+(t-s.lastArrival)+' ticks')}}}
+ tick(t){if(!Number.isSafeInteger(t)||t<0||t<this.clock||t<this.arrivalClock)throw Error('clock must move forward');this.clock=t;for(const s of this.devices.values()){const elapsed=t-(s.lastArrival>=0?s.lastArrival:s.registeredAt);if(elapsed>=this.config.missingAfter&&!s.missing){s.missing=true;this.stats.missing++;this.log('missing',s.id,t,'No fresh packet for '+elapsed+' ticks')}}}
 }
 export function generate({seed=42,steps=150,incidents=true}={}){
  const random=rng(seed), frames=[];

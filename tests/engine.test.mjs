@@ -29,3 +29,18 @@ test('reject incoherent detector configs and prevent accidental mutation',()=>{
  for(const config of [{window:0},{minSamples:37},{threshold:1},{raiseCount:0},{missingAfter:1.5},{clearThreshold:NaN},{badKey:2},null])assert.throws(()=>new Monitor(config));
  const m=new Monitor();assert.throws(()=>{m.config.threshold=99});assert.equal(m.config.threshold,4);
 });
+
+test('engine outcomes and replay points cannot be overridden by caller metadata',()=>{
+ const m=new Monitor();
+ const result=m.ingest({device:'A',t:0,value:10,status:'late',arrival:999,ready:true,unexpected:{private:true},manual:true,label:false},0);
+ assert.equal(result.status,'accepted');assert.equal(result.arrival,0);assert.equal(result.ready,false);
+ assert.equal(result.manual,true);assert.equal(result.label,false);assert.equal(m.stats.accepted,1);
+ assert.equal(Object.hasOwn(m.state('A').points[0],'unexpected'),false);
+ assert.equal(Object.hasOwn(m.state('A').points[0],'status'),false);
+});
+test('newly registered devices receive their own timeout window',()=>{
+ const m=new Monitor();assert.throws(()=>m.tick(-1));m.tick(50);m.register(['A']);m.tick(53);
+ assert.equal(m.state('A').missing,false);assert.equal(m.state('A').lastArrival,-1);
+ m.tick(54);assert.equal(m.state('A').missing,true);assert.equal(m.alerts[0].detail,'No fresh packet for 4 ticks');
+ m.ingest({device:'A',t:54,value:10},54);assert.equal(m.state('A').missing,false);
+});
