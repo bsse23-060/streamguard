@@ -17,36 +17,44 @@ export function robustScore(value,history,floor=.35){
 }
 export const CONFIG=Object.freeze({window:36,minSamples:12,threshold:4,clearThreshold:1.8,raiseCount:2,clearCount:3,missingAfter:4});
 export class Monitor {
- constructor(config=CONFIG){this.config={...CONFIG,...config};this.devices=new Map();this.clock=-1;this.alerts=[];this.stats={accepted:0,late:0,invalid:0,missing:0};}
- state(id){if(!this.devices.has(id))this.devices.set(id,{id,history:[],points:[],last:-1,lastValue:null,z:null,center:null,scale:null,bad:0,good:0,active:false,missing:false});return this.devices.get(id)}
+ constructor(config=CONFIG){
+  if(!config||typeof config!=='object'||Array.isArray(config)||Object.keys(config).some(k=>!Object.hasOwn(CONFIG,k)))throw Error('Invalid detector configuration.');
+  this.config={...CONFIG,...config};
+  const {window,minSamples,threshold,clearThreshold,raiseCount,clearCount,missingAfter}=this.config;
+  if(![window,minSamples,raiseCount,clearCount,missingAfter].every(n=>Number.isSafeInteger(n)&&n>0)||window>180||minSamples>window||
+    !Number.isFinite(threshold)||!Number.isFinite(clearThreshold)||clearThreshold<0||threshold<=clearThreshold)throw Error('Invalid detector configuration.');
+  Object.freeze(this.config);this.devices=new Map();this.clock=-1;this.arrivalClock=-1;this.alerts=[];this.stats={accepted:0,late:0,invalid:0,missing:0};}
+ state(id){if(!this.devices.has(id))this.devices.set(id,{id,history:[],points:[],last:-1,lastArrival:-1,lastValue:null,z:null,center:null,scale:null,bad:0,good:0,active:false,missing:false});return this.devices.get(id)}
  register(ids){ids.forEach(id=>this.state(id))}
  log(kind,id,time,detail){const row={kind,id,time,detail};this.alerts.push(row);return row}
  // Transport order is ingestion order. A timestamp at or below latest accepted packet
  // is considered duplicate/late, discarded rather than altering online state.
- ingest(event, arrival=this.clock){
-  if(!event||typeof event.device!=='string'||!Number.isInteger(event.t)||event.t<0||!Number.isFinite(event.value)){this.stats.invalid++;return {status:'invalid'}}
+ ingest(event, arrival=Math.max(this.clock,this.arrivalClock,Number.isSafeInteger(event?.t)?event.t:-1)){
+  if(!event||typeof event.device!=='string'||!event.device.length||!Number.isSafeInteger(event.t)||event.t<0||!Number.isFinite(event.value)||Math.abs(event.value)>1e6||
+    !Number.isSafeInteger(arrival)||arrival<event.t||arrival<this.clock||arrival<this.arrivalClock){this.stats.invalid++;return {status:'invalid'}}
+  this.arrivalClock=arrival;
   const s=this.state(event.device);
   if(event.t<=s.last){this.stats.late++;this.log('late',event.device,arrival,'Discarded timestamp '+event.t);return {status:'late'}}
   // A packet gap breaks the consecutive-sample streak, but does not clear an open alarm.
   if(s.last>=0&&event.t>s.last+1){s.bad=0;s.good=0}
   if(s.missing){s.missing=false;this.log('restored',s.id,arrival,'Transport restored')}
-  this.stats.accepted++;s.last=event.t;s.lastValue=event.value;
+  this.stats.accepted++;s.last=event.t;s.lastArrival=arrival;s.lastValue=event.value;
   const {window,minSamples,threshold,clearThreshold,raiseCount,clearCount}=this.config;
   const f=robustScore(event.value,s.history);
   const ready=s.history.length>=minSamples;
   s.center=f.center;s.scale=f.scale;s.z=ready?f.z:null;
   const anomaly=ready&&Math.abs(f.z)>=threshold;
-  if(anomaly){s.bad++;s.good=0;if(!s.active&&s.bad>=raiseCount){s.active=true;this.log('alarm',s.id,event.t,'Robust score '+f.z.toFixed(2))}}
-  else if(ready&&Math.abs(f.z)<=clearThreshold){s.bad=0;s.good++;if(s.active&&s.good>=clearCount){s.active=false;this.log('clear',s.id,event.t,'Recovered for '+clearCount+' samples')}}
+  if(anomaly){s.bad++;s.good=0;if(!s.active&&s.bad>=raiseCount){s.active=true;this.log('alarm',s.id,arrival,'Robust score '+f.z.toFixed(2))}}
+  else if(ready&&Math.abs(f.z)<=clearThreshold){s.bad=0;s.good++;if(s.active&&s.good>=clearCount){s.active=false;this.log('clear',s.id,arrival,'Recovered for '+clearCount+' samples')}}
   else {s.bad=0;s.good=0}
   // Quarantine suspect data, and do not train during open alerts. This avoids
   // poisoning the baseline at the cost of poor adaptation to permanent shifts.
   if(!ready||(!s.active&&!anomaly)){s.history.push(event.value);if(s.history.length>window)s.history.shift()}
-  const p={...event,z:s.z,center:f.center,scale:f.scale,anomaly,ready,active:s.active};
+  const p={...event,arrival,z:s.z,center:f.center,scale:f.scale,anomaly,ready,active:s.active};
   s.points.push(p);if(s.points.length>180)s.points.shift();
   return {status:'accepted',...p};
  }
- tick(t){if(!Number.isInteger(t)||t<this.clock)throw Error('clock must move forward');this.clock=t;for(const s of this.devices.values()){if(t-s.last>=this.config.missingAfter&&!s.missing){s.missing=true;this.stats.missing++;this.log('missing',s.id,t,'No fresh packet for '+(t-s.last)+' ticks')}}}
+ tick(t){if(!Number.isSafeInteger(t)||t<this.clock||t<this.arrivalClock)throw Error('clock must move forward');this.clock=t;for(const s of this.devices.values()){if(t-s.lastArrival>=this.config.missingAfter&&!s.missing){s.missing=true;this.stats.missing++;this.log('missing',s.id,t,'No fresh packet for '+(t-s.lastArrival)+' ticks')}}}
 }
 export function generate({seed=42,steps=150,incidents=true}={}){
  const random=rng(seed), frames=[];

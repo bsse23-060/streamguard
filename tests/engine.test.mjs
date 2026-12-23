@@ -11,3 +11,21 @@ test('evaluation counts partition scored samples and preserves separate transpor
 test('independent device baselines',()=>{const m=new Monitor({minSamples:2});m.ingest({device:'a',t:0,value:10});m.ingest({device:'b',t:0,value:100});m.ingest({device:'a',t:1,value:10});m.ingest({device:'b',t:1,value:100});assert.equal(m.ingest({device:'a',t:2,value:10}).anomaly,false);assert.equal(m.ingest({device:'b',t:2,value:100}).center,100)});
 
 test('missing timestamp breaks raise streak while preserving open alarm',()=>{const m=new Monitor({minSamples:3});for(let t=0;t<3;t++)m.ingest({device:'A',t,value:10});m.ingest({device:'A',t:3,value:20});m.ingest({device:'A',t:5,value:20});assert.equal(m.state('A').active,false);m.ingest({device:'A',t:6,value:20});assert.equal(m.state('A').active,true);m.ingest({device:'A',t:7,value:10});m.ingest({device:'A',t:8,value:10});m.ingest({device:'A',t:10,value:10});assert.equal(m.state('A').active,true);m.ingest({device:'A',t:11,value:10});m.ingest({device:'A',t:12,value:10});assert.equal(m.state('A').active,false)});
+
+test('delayed fresh arrivals clear timeout without immediately creating another missing episode',()=>{
+ const m=new Monitor({minSamples:2});m.register(['A']);m.ingest({device:'A',t:0,value:10},0);m.tick(0);
+ m.tick(4);assert.equal(m.state('A').missing,true);
+ m.ingest({device:'A',t:1,value:10},5);m.tick(5);
+ assert.equal(m.state('A').missing,false);assert.deepEqual(m.alerts.map(a=>a.kind),['missing','restored']);
+ assert.equal(m.state('A').last,1);assert.equal(m.state('A').lastArrival,5);
+ m.tick(9);assert.deepEqual(m.alerts.map(a=>a.kind),['missing','restored','missing']);
+});
+test('future, invalid, backwards-arriving packets cannot change baseline or timing',()=>{
+ const m=new Monitor();m.ingest({device:'A',t:0,value:10},1);m.tick(1);
+ for(const [event,arrival] of [[{device:'A',t:3,value:11},2],[{device:'A',t:1,value:1e308},2],[{device:'A',t:1,value:11},0],[{device:'',t:1,value:11},2]])assert.equal(m.ingest(event,arrival).status,'invalid');
+ assert.deepEqual(m.state('A').history,[10]);assert.equal(m.stats.invalid,4);
+});
+test('reject incoherent detector configs and prevent accidental mutation',()=>{
+ for(const config of [{window:0},{minSamples:37},{threshold:1},{raiseCount:0},{missingAfter:1.5},{clearThreshold:NaN},{badKey:2},null])assert.throws(()=>new Monitor(config));
+ const m=new Monitor();assert.throws(()=>{m.config.threshold=99});assert.equal(m.config.threshold,4);
+});

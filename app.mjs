@@ -9,7 +9,8 @@ function fresh(target=30){pause();frames=generate({incidents:$('incidents').chec
 function advance(draw=true){if(position>=149){pause();return}const frame=frames[++position];let events=frame.events.map(e=>({...e}));if(queued){
  const {device,kind,start,duration}=queued;
  if(position>=start&&position<start+duration){
-  queued.appliedTicks.push(position);
+  queued.scheduledTicksProcessed.push(position);
+  if(kind==='late'||events.some(event=>event.device===device))queued.appliedTicks.push(position);
   if(kind==='missing')events=events.filter(e=>e.device!==device);
   else if(kind==='late')events.push({device,t:Math.max(0,position-3),value:DEVICES.find(d=>d.id===device).base,label:false});
   else events=events.map(e=>e.device===device?{...e,value:e.value+(kind==='spike'?10:-10),manual:true}:e);
@@ -48,7 +49,7 @@ document.querySelectorAll('[data-tick]').forEach(button=>button.addEventListener
 $('threshold').onchange=()=>{fresh(position);$('guide-note').textContent='Recomputed current tick from scratch at threshold '+monitor.config.threshold+'. Manual injections cleared. The benchmark below remains fixed.'};
 $('inject').onclick=()=>{if(position>=149){$('injection').textContent='End of replay. Reset or rewind first.';return}const kind=$('fault').value;const requested=kind==='late'?1:kind==='missing'?9:8;
  if(queued)queued.replacedAt=position;
- queued={device:$('device').value,kind,start:position+1,duration:Math.min(requested,149-position),requestedDuration:requested,truncated:requested>149-position,appliedTicks:[]};
+ queued={device:$('device').value,kind,start:position+1,duration:Math.min(requested,149-position),requestedDuration:requested,truncated:requested>149-position,scheduledTicksProcessed:[],appliedTicks:[]};
  injectionLog.push(queued);
  $('injection').textContent='Queued '+kind+' on '+queued.device+' for ticks '+queued.start+'-'+(queued.start+queued.duration-1)+(queued.truncated?' (truncated at end of replay).':'.')+' Replacing any previous queued fault.'}
 $('export').onclick=()=>{const payload={schema:'streamguard.v1',fictional:true,position,scenario:{seed:42,scriptedFaults:$('incidents').checked,manualInjections:injectionLog},config:monitor.config,stats:monitor.stats,alerts:monitor.alerts,devices:[...monitor.devices.values()].map(s=>({id:s.id,points:s.points}))};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));a.download='streamguard-replay.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
