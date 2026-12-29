@@ -11,7 +11,7 @@ export function analyzeTrace(records,config={}){
   start??=r.arrival;previous=r.arrival;if(previous-start>=MAX_TICKS)throw Error('Trace must span at most 10,000 replay ticks.');
   devices.add(r.device);if(devices.size>MAX_DEVICES)throw Error('Use at most 100 devices.');
  }
- const monitor=new Monitor(config);monitor.tick(start);monitor.register([...devices]);
+ const monitor=new Monitor(config);monitor.tick(start); // Each device registers at its first accepted arrival.
  let i=0;
  // Empty ticks are intentional: missing-packet transitions use arrival time,
  // not the count of supplied records.
@@ -21,4 +21,10 @@ export function analyzeTrace(records,config={}){
  }
  return {schema:'streamguard.trace-report.v1',source:'user-supplied unlabelled telemetry',firstArrival:start,lastArrival:previous,config:monitor.config,stats:monitor.stats,alerts:monitor.alerts,
   devices:[...monitor.devices.values()].map(s=>({id:s.id,latestTimestamp:s.last,latestArrival:s.lastArrival,latestValue:s.lastValue,alarmActive:s.active,transportMissing:s.missing,retainedPoints:s.points}))};
+}
+
+export function analyzeTraceText(text,config={}){
+ if(typeof text!=='string'||new TextEncoder().encode(text).length>MAX_TRACE_BYTES)throw Error('Trace must be JSON of at most 2 MB.');
+ let records;try{records=JSON.parse(text)}catch{throw Error('Trace is not valid JSON.');}
+ return analyzeTrace(records,config);
 }
