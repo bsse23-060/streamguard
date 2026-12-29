@@ -105,3 +105,16 @@ Even threshold 5's perfect point F1 coexists with 5 missed incidents. This exper
 - `docs/` — screenshots
 
 Visual direction: original control-room strip charts and physical-instrument readouts, inspired by general industrial observability interfaces. No copied brand assets. AI-assisted initial implementation and synthetic scenario; the author should be prepared to explain, validate and extend it. No real sensor integrations or production performance claims.
+
+## Analyze your own temperature trace
+
+Use the shared monitor engine on local, unlabelled observations rather than the built-in simulated benchmark:
+
+```json
+[
+  {"device":"ROOM_A","t":0,"arrival":0,"value":21.4},
+  {"device":"ROOM_A","t":1,"arrival":1,"value":21.6}
+]
+```
+
+Save as `telemetry.json`, then run `node scripts/analyze.mjs telemetry.json > report.json`. Every input record must have a device identifier (letters, digits, hyphen or underscore), nonnegative integer event/arrival ticks and a finite temperature; arrival ticks must be in order and cannot precede event timestamps. Gaps are treated as real empty replay ticks; a late/duplicate event is still counted by the monitor. Up to 2 MB, 20,000 records, 100 devices and 10,000 arrival ticks are supported. Devices are considered registered from the first arrival. The report contains retained points, alarm/clear and transport transitions, and actual acceptance counts; it deliberately does not claim fault-detection precision/recall without ground truth. Convert observations to consistent, regularly spaced ticks first; controls are not suitable for safety-critical monitoring.
