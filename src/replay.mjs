@@ -1,5 +1,6 @@
 // Offline audit of user-supplied temperature records. No independent labels are
 // inferred, so unlike the synthetic benchmark this emits no precision/recall.
+import {incidentLedger} from './incidents.mjs';
 import {Monitor} from './engine.mjs';
 export const MAX_TRACE_BYTES=2_000_000,MAX_RECORDS=20_000,MAX_TICKS=10_000,MAX_DEVICES=100;
 export function analyzeTrace(records,config={}){
@@ -19,7 +20,7 @@ export function analyzeTrace(records,config={}){
   while(i<records.length&&records[i].arrival===t){const r=records[i++];monitor.ingest({device:r.device,t:r.t,value:r.value},r.arrival)}
   monitor.tick(t);
  }
- return {schema:'streamguard.trace-report.v1',source:'user-supplied unlabelled telemetry',firstArrival:start,lastArrival:previous,config:monitor.config,stats:monitor.stats,alerts:monitor.alerts,
+ return {schema:'streamguard.trace-report.v1',source:'user-supplied unlabelled telemetry',firstArrival:start,lastArrival:previous,config:monitor.config,stats:monitor.stats,alerts:monitor.alerts,incidents:incidentLedger(monitor.alerts,previous),
   devices:[...monitor.devices.values()].map(s=>({id:s.id,latestTimestamp:s.last,latestArrival:s.lastArrival,latestValue:s.lastValue,alarmActive:s.active,transportMissing:s.missing,retainedPoints:s.points}))};
 }
 
