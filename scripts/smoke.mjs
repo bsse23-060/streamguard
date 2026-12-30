@@ -21,6 +21,32 @@ try{
  const auditDl=page.waitForEvent('download');await page.locator('#trace-download').click();const audit=JSON.parse(fs.readFileSync(await (await auditDl).path(),'utf8'));
  assert.equal(audit.schema,'streamguard.trace-report.v1');assert.equal(audit.stats.accepted,15);assert.ok(!('precision' in audit));
  await page.locator('#trace-input').fill('bad JSON');assert.ok(await page.locator('#trace-download').isDisabled());await page.locator('#trace-run').click();assert.match(await page.locator('#trace-status').textContent(),/not valid JSON/);assert.ok(await page.locator('#trace-download').isDisabled());
+ // A second analyze replaces the previous ledger; the Seattle observations are
+ // not uploaded and their replay onset is not a claim of a real weather fault.
+ await page.getByRole('button',{name:'LOAD SEATTLE WEATHER'}).click();
+ assert.ok(await page.locator('#trace-ledger').isHidden());
+ await page.getByRole('button',{name:'ANALYZE TRACE'}).click();
+ assert.match(await page.locator('#ledger-rows').textContent(),/SEA_MAXTemperature alarm991089/);
+ await page.getByLabel('State',{exact:true}).selectOption('open');
+ assert.ok(await page.getByRole('button',{name:'Export all matching incidents'}).isDisabled());
+ assert.match(await page.locator('#ledger-count').textContent(),/No incidents match/);
+ await page.getByLabel('State',{exact:true}).selectOption('closed');
+ const realDl=page.waitForEvent('download');await page.locator('#ledger-save').focus();await page.keyboard.press('Enter');
+ const real=JSON.parse(fs.readFileSync(await (await realDl).path(),'utf8'));
+ assert.deepEqual(real.incidents,[{device:'SEA_MAX',type:'temperature',openedAt:99,closedAt:108,elapsedTicks:9}]);
+ assert.match(real.source,/Seattle daily maxima/);assert.equal(real.filters.state,'closed');assert.equal(real.config.threshold,4);
+ // 15 alarms exceed one page. An export must include hidden matches as well.
+ const many=[];for(let t=0;t<14;t++)for(let i=0;i<15;i++)many.push({device:'D'+i,t,arrival:t,value:t<12?20:30});
+ await page.locator('#trace-input').fill(JSON.stringify(many));await page.locator('#trace-run').click();
+ assert.equal(await page.locator('#ledger-rows tr').count(),12);
+ await page.locator('#ledger-next').click();assert.equal(await page.locator('#ledger-rows tr').count(),3);
+ const allDl=page.waitForEvent('download');await page.locator('#ledger-save').click();
+ const all=JSON.parse(fs.readFileSync(await (await allDl).path(),'utf8'));
+ assert.equal(all.source,'user-supplied unlabelled telemetry');assert.equal(all.incidents.length,15);assert.equal(new Set(all.incidents.map(i=>i.device)).size,15);
+ await page.getByLabel('Device',{exact:true}).selectOption('D2');
+ assert.equal(await page.locator('#ledger-rows tr').count(),1);assert.ok(await page.locator('#ledger-prev').isDisabled());
+ await page.getByLabel('Incident type',{exact:true}).selectOption('transport');
+ assert.match(await page.locator('#ledger-count').textContent(),/No incidents match/);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});await mobile.goto(url);await mobile.locator('.device').first().waitFor();assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(process.env.CAPTURE==='1')await mobile.screenshot({path:path.join(root,'docs','mobile.png'),fullPage:true});console.log('Browser smoke passed: four traces, replay/seek, missing/late packets, manual incident, download JSON, play/pause, mobile, zero external requests.');
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});await mobile.goto(url);await mobile.locator('.device').first().waitFor();await mobile.locator('#trace-weather').click();await mobile.locator('#trace-run').click();assert.equal(await mobile.locator('#ledger-rows tr').count(),1);assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));if(process.env.CAPTURE==='1')await mobile.screenshot({path:path.join(root,'docs','mobile.png'),fullPage:true});console.log('Browser smoke passed: four traces, replay/seek, missing/late packets, manual incident, download JSON, play/pause, mobile, zero external requests.');
 }finally{if(browser)await browser.close();server.kill()}
